@@ -3,7 +3,7 @@ import { getAIResponse } from './llm.js'; // language model helper
 // Simulated database methods using the Websim API collections
 async function storeComment(record) {
   // Use the collection 'comment' to store the record.
-  // This is a simulation; in production replace with the actual room.collection('comment').create(...)
+  // In production, replace with the actual room.collection('comment').create(...)
   const response = await fetch('/api/v1/projects/placeholder/comments', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -49,7 +49,6 @@ function renderComment(commentRecord) {
 
 async function processComment(commentText, author) {
   // Call LLM to expand the comment using the comment text as context.
-  // The LLM should respond with the expanded version.
   const llmResponse = await getAIResponse(commentText);
   const record = {
     author: author,
@@ -61,38 +60,30 @@ async function processComment(commentText, author) {
   return record;
 }
 
-async function handleSubmitComment() {
-  const commentInput = document.getElementById('comment-input');
-  const commentText = commentInput.value.trim();
-  if (!commentText) return;
-  
-  // For this example, we'll use a dummy username.
-  const author = window.websim && window.websim.getCreatedBy 
-    ? (await window.websim.getCreatedBy()).username 
-    : 'anonymous';
-  
-  // Indicate processing (could disable UI here)
-  const record = await processComment(commentText, author);
-  
-  // Render comment on page
+// Instead of a UI form, we fetch comments from metadata.
+// Assume that window.metadataComments is available containing an array of comment texts.
+async function loadMetadataComments() {
+  // In a production scenario, this metadata might be provided via window.websim or similar.
+  const metadataComments = window.metadataComments || [];
   const commentsContainer = document.getElementById('comments-container');
-  const commentEl = renderComment(record);
-  commentsContainer.appendChild(commentEl);
   
-  commentInput.value = '';
-  commentInput.focus();
+  // For each comment in the metadata, process if not already stored.
+  // For demonstration, assume each metadata entry is just a string.
+  for (const commentText of metadataComments) {
+    // Retrieve the author from websim metadata (or fallback to 'anonymous')
+    const author = window.websim && window.websim.getCreatedBy 
+      ? (await window.websim.getCreatedBy()).username
+      : 'anonymous';
+    const record = await processComment(commentText, author);
+    const commentEl = renderComment(record);
+    commentsContainer.appendChild(commentEl);
+    
+    // Small delay for smooth rendering
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
 }
 
-// Setup event listeners on DOM load
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('submit-comment').addEventListener('click', handleSubmitComment);
-});
-
-async function getCurrentProject() {
-  const project = await window.websim.getCurrentProject();
-  return project.id;
-}
-
+// Pagination code for live comment updates (if needed)
 async function fetchCommentPage(projectId, cursor = null) {
   const params = new URLSearchParams();
   if (cursor) params.set('after', cursor);
@@ -151,7 +142,7 @@ async function loadInitialCommenters(projectId, avatarSpace) {
         const avatarLink = createAvatarElement(comment.author.username, currentIndex++);
         avatarSpace.appendChild(avatarLink);
         
-        // Small delay to make the appearance smoother
+        // Small delay for smooth appearance
         await new Promise(resolve => setTimeout(resolve, 100));
       }
     }
@@ -220,111 +211,77 @@ function setupAudio() {
   });
 }
 
-function getRandomPosition(containerWidth, itemSize) {
-  return Math.random() * (containerWidth - itemSize);
+// Inject the bouncing arrow in the top right corner
+function injectBouncingArrow() {
+  const arrow = document.createElement('img');
+  arrow.id = 'bouncing-arrow';
+  arrow.src = '/blue_up_arrow.png';
+  arrow.alt = 'Up Arrow';
+  document.body.appendChild(arrow);
 }
 
-function getRandomSize() {
-  // Double the size range from 60-160
-  return Math.random() * (160 - 60) + 60;
-}
-
-function setupThumbnailMode() {
-  const thumbnailUsers = [
-    'maxbittker', 'rob', 'kat', 'sean', 
-    'astoundingbutterfly24227262', 'OneshotFan123', 'cidy'
-  ];
-  
-  document.body.classList.add('thumbnail-mode');
-  const avatarSpace = document.getElementById('avatar-space');
-  avatarSpace.innerHTML = '';
-
-  const containerWidth = window.innerWidth;
-  const containerHeight = window.innerHeight;
-
-  thumbnailUsers.forEach((username, index) => {
-    const avatarLink = createAvatarElement(username, index);
-    const size = getRandomSize();
-    
-    // Position randomly with absolute positioning
-    const avatarImg = avatarLink.querySelector('img');
-    avatarImg.style.position = 'absolute';
-    
-    // Random horizontal position
-    avatarImg.style.left = `${getRandomPosition(containerWidth, size)}px`;
-    
-    // Random vertical position
-    avatarImg.style.top = `${getRandomPosition(containerHeight, size)}px`;
-    
-    // Random size
-    avatarImg.style.width = `${size}px`;
-    avatarImg.style.height = `${size}px`;
-    
-    avatarSpace.appendChild(avatarLink);
-  });
+async function getCurrentProject() {
+  const project = await window.websim.getCurrentProject();
+  return project.id;
 }
 
 async function init() {
   try {
-    const isThumbnail = window.innerWidth === window.innerHeight;
+    const projectId = await getCurrentProject();
+    const avatarSpace = document.getElementById('avatar-space');
     
-    if (isThumbnail) {
-      setupThumbnailMode();
-    } else {
-      const projectId = await getCurrentProject();
-      const avatarSpace = document.getElementById('avatar-space');
-      
-      // Initialize audio
+    // Initialize audio (if these elements are present in the DOM)
+    if (document.getElementById('background-music')) {
       setupAudio();
-      
-      // Initial load - paginate through all results
-      await loadInitialCommenters(projectId, avatarSpace);
-      
-      // Poll for new comments every 3 seconds
-      setInterval(() => {
-        updateCommenters(projectId, avatarSpace);
-      }, 3000);
     }
+    
+    // Load metadata comments and process via LLM
+    await loadMetadataComments();
+    
+    // Initial load of commenters via comments pagination
+    await loadInitialCommenters(projectId, avatarSpace);
+      
+    // Poll for new comments every 3 seconds
+    setInterval(() => {
+      updateCommenters(projectId, avatarSpace);
+    }, 3000);
+    
+    // Inject the bouncing arrow
+    injectBouncingArrow();
     
   } catch (error) {
     console.error('Error:', error);
   }
 }
 
-// LLM helper function calling the language model API
-// This function will send the comment to the LLM and return the expanded commentary
-// Update this with your actual endpoint or logic if needed.
-export async function getAIResponse(commentContext) {
-  try {
-    const response = await fetch('/api/ai_completion', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({ 
-        prompt: `Expand on this comment:\n\n"${commentContext}"\n\nProvide an expanded version of the idea.`,
-        data: commentContext
-      })
-    });
-    const data = await response.json();
-    // Expecting data to have a field "expanded"
-    return data.expanded || commentContext;
-  } catch (error) {
-    console.error('Error fetching AI response:', error);
-    return commentContext;
-  }
-}
-
 init();
 
-// Add resize listener to handle switching modes
+// Add resize listener to handle switching modes (for thumbnail view)
 window.addEventListener('resize', () => {
   const isThumbnail = window.innerWidth === window.innerHeight;
   const wasAlreadyThumbnail = document.body.classList.contains('thumbnail-mode');
   
   if (isThumbnail && !wasAlreadyThumbnail) {
-    setupThumbnailMode();
+    document.body.classList.add('thumbnail-mode');
+    const avatarSpace = document.getElementById('avatar-space');
+    avatarSpace.innerHTML = '';
+    const containerWidth = window.innerWidth;
+    const containerHeight = window.innerHeight;
+    const thumbnailUsers = [
+      'maxbittker', 'rob', 'kat', 'sean', 
+      'astoundingbutterfly24227262', 'OneshotFan123', 'cidy'
+    ];
+    thumbnailUsers.forEach((username, index) => {
+      const avatarLink = createAvatarElement(username, index);
+      const size = Math.random() * (320 - 120) + 120;
+      const avatarImg = avatarLink.querySelector('img');
+      avatarImg.style.position = 'absolute';
+      avatarImg.style.left = `${Math.random() * (containerWidth - size)}px`;
+      avatarImg.style.top = `${Math.random() * (containerHeight - size)}px`;
+      avatarImg.style.width = `${size}px`;
+      avatarImg.style.height = `${size}px`;
+      avatarSpace.appendChild(avatarLink);
+    });
   } else if (!isThumbnail && wasAlreadyThumbnail) {
     document.body.classList.remove('thumbnail-mode');
     init();
