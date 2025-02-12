@@ -1,9 +1,9 @@
 import { getAIResponse } from './llm.js'; // language model helper
 
 // Simulated database method using the Websim API collections
-async function storeComment(record) {
+async function storeComment(record, projectId) {
   // Using persistent storage (via Websim API collections) to store the comment record.
-  const response = await fetch('/api/v1/projects/placeholder/comments', {
+  const response = await fetch(`/api/v1/projects/${projectId}/comments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(record)
@@ -46,7 +46,7 @@ function renderComment(commentRecord) {
   return commentEl;
 }
 
-async function processComment(commentText, author) {
+async function processComment(commentText, author, projectId) {
   // Send comment to LLM to get expanded idea and store the persistent record.
   const llmResponse = await getAIResponse(commentText);
   const record = {
@@ -55,23 +55,39 @@ async function processComment(commentText, author) {
     expanded: llmResponse
   };
   // Persist the comment record into our database
-  await storeComment(record);
+  await storeComment(record, projectId);
   return record;
 }
 
 // Load metadata comments, process each through the LLM and render/store persistently.
-async function loadMetadataComments() {
+async function loadMetadataComments(projectId) {
   // In production, metadata might come from window.websim or similar.
   const metadataComments = window.metadataComments || [];
   const commentsContainer = document.getElementById('comments-container');
   
+  // Fetch existing comments from the database for the current project.
+  const response = await fetch(`/api/v1/projects/${projectId}/comments?first=100`);
+  const page = await response.json();
+  const existingOriginals = new Set();
+  if (page.comments && page.comments.data) {
+    for (const { comment } of page.comments.data) {
+      if (comment.original) {
+        existingOriginals.add(comment.original);
+      }
+    }
+  }
+  
   // Process each metadata comment if not already stored.
   for (const commentText of metadataComments) {
+    if (existingOriginals.has(commentText)) {
+      continue;
+    }
     // Retrieve the author (fallback: 'anonymous')
     const author = window.websim && window.websim.getCreatedBy 
       ? (await window.websim.getCreatedBy()).username
       : 'anonymous';
-    const record = await processComment(commentText, author);
+    const record = await processComment(commentText, author, projectId);
+    existingOriginals.add(commentText);
     const commentEl = renderComment(record);
     commentsContainer.appendChild(commentEl);
     
@@ -133,7 +149,7 @@ async function loadInitialCommenters(projectId, avatarSpace) {
     );
     
     // Append new unique commenters to the avatar space.
-    for (const {comment} of sortedComments) {
+    for (const { comment } of sortedComments) {
       if (comment.author && comment.author.username && !addedUsernames.has(comment.author.username)) {
         addedUsernames.add(comment.author.username);
         const avatarLink = createAvatarElement(comment.author.username, currentIndex++);
@@ -155,7 +171,7 @@ async function updateCommenters(projectId, avatarSpace) {
   );
   
   const currentIndex = currentUsernames.size;
-  for (const {comment} of comments.data) {
+  for (const { comment } of comments.data) {
     if (comment.author && comment.author.username && !currentUsernames.has(comment.author.username)) {
       currentUsernames.add(comment.author.username);
       const avatarLink = createAvatarElement(comment.author.username, currentIndex + currentUsernames.size);
@@ -228,8 +244,10 @@ async function init() {
       setupAudio();
     }
     
-    // Process metadata comments, running each through the LLM and storing persistently
-    await loadMetadataComments();
+    // Process metadata comments: For each comment without a database entry,
+    // send the comment text to the LLM, receive an expanded comment,
+    // store it into the database, and render it on the page.
+    await loadMetadataComments(projectId);
     
     // Load initial commenters from the live comments pagination
     await loadInitialCommenters(projectId, avatarSpace);
