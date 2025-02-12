@@ -1,0 +1,93 @@
+@font-face {
+  font-family: 'Lemon Days';
+  src: url('Lemon Days.ttf') format('truetype');
+}
+
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+/* Comments Container styling */
+.comments-container {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+/* Single comment styling */
+.comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.comment .profile-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.comment .comment-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.comment .comment-body .original,
+.comment .comment-body .llm-expanded {
+  background: #f9f9f9;
+  padding: 8px;
+  border-radius: 5px;
+}
+
+/* New comment form */
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+#comment-input {
+  resize: vertical;
+  min-height: 80px;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-family: inherit;
+}
+
+#submit-comment {
+  align-self: flex-end;
+  padding: 8px 16px;
+  border: none;
+  background: #1a73e8;
+  color: #fff;
+  font-size: 1rem;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+#submit-comment:hover {
+  background: #1664c1;
+}
