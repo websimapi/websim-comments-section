@@ -13,47 +13,35 @@ body {
   overflow: hidden;
 }
 
-main {
-  position: relative;
-  width: 100%;
-  height: 100vh;
-  z-index: 2;
-  filter: drop-shadow(0px 0px 5px rgba(0,0,0,0.4));
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 20px;
-  box-sizing: border-box;
-}
-
+/* Full-bleed face grid background: absolute positioned, no gaps or padding */
 .avatar-space {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 100vh;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  align-content: flex-start;
-  overflow: hidden;
   z-index: 1;
-  padding: 0;
-  gap: 0;
-}
-
-.avatar-space a {
-  display: inline-block;
-  line-height: 1;
+  overflow: hidden;
   margin: 0;
   padding: 0;
-  text-decoration: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
 }
 
+/* Remove default styling of <a> tags to avoid extra height */
+.avatar-space a {
+  display: block;
+  text-decoration: none;
+  line-height: 0;
+}
+
+/* Floating avatar without gap, with negative animation delays */
 .floating-avatar {
   border-radius: 50%;
   object-fit: cover;
   animation: float 3s ease-in-out infinite;
+  /* Negative delay will be applied inline from JS */
 }
 
 @keyframes float {
@@ -61,32 +49,20 @@ main {
   50% { transform: translateY(-10px); }
 }
 
-#bouncing-arrow {
-  position: fixed;
-  top: 50%;
-  right: 95px;
-  width: 50px;
-  height: 50px;
-  z-index: 3;
-  animation: bounce 2s infinite;
-}
-
-@keyframes bounce {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
-
+/* Comments container overlay styling */
 .comments-container {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
+  position: relative;
+  z-index: 2;
   background: rgba(255, 255, 255, 0.9);
+  filter: drop-shadow(0px 0px 5px rgba(0,0,0,0.4));
   padding: 15px;
   border-radius: 5px;
   max-height: 80vh;
   overflow-y: auto;
+  margin: 20px;
 }
 
+/* Each individual comment styling */
 .comment {
   display: flex;
   align-items: flex-start;
@@ -114,4 +90,20 @@ main {
   background: #f9f9f9;
   padding: 8px;
   border-radius: 5px;
+}
+
+/* Bouncing arrow in the top right corner */
+#bouncing-arrow {
+  position: fixed;
+  top: 50%;
+  right: 95px;
+  width: 50px;
+  height: 50px;
+  z-index: 3;
+  animation: bounce 2s infinite;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }

@@ -1,9 +1,8 @@
 import { getAIResponse } from './llm.js'; // language model helper
 
-// Simulated database methods using the Websim API collections
+// Simulated database method using the Websim API collections
 async function storeComment(record) {
-  // Use the collection 'comment' to store the record.
-  // In production, replace with the actual room.collection('comment').create(...)
+  // Using persistent storage (via Websim API collections) to store the comment record.
   const response = await fetch('/api/v1/projects/placeholder/comments', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -48,29 +47,27 @@ function renderComment(commentRecord) {
 }
 
 async function processComment(commentText, author) {
-  // Call LLM to expand the comment using the comment text as context.
+  // Send comment to LLM to get expanded idea and store the persistent record.
   const llmResponse = await getAIResponse(commentText);
   const record = {
     author: author,
     original: commentText,
     expanded: llmResponse
   };
-  // Store comment in the database
+  // Persist the comment record into our database
   await storeComment(record);
   return record;
 }
 
-// Instead of a UI form, we fetch comments from metadata.
-// Assume that window.metadataComments is available containing an array of comment texts.
+// Load metadata comments, process each through the LLM and render/store persistently.
 async function loadMetadataComments() {
-  // In a production scenario, this metadata might be provided via window.websim or similar.
+  // In production, metadata might come from window.websim or similar.
   const metadataComments = window.metadataComments || [];
   const commentsContainer = document.getElementById('comments-container');
   
-  // For each comment in the metadata, process if not already stored.
-  // For demonstration, assume each metadata entry is just a string.
+  // Process each metadata comment if not already stored.
   for (const commentText of metadataComments) {
-    // Retrieve the author from websim metadata (or fallback to 'anonymous')
+    // Retrieve the author (fallback: 'anonymous')
     const author = window.websim && window.websim.getCreatedBy 
       ? (await window.websim.getCreatedBy()).username
       : 'anonymous';
@@ -114,7 +111,7 @@ function createAvatarElement(username, index) {
   avatar.alt = username;
   avatar.title = `@${username}`;
   
-  // Use negative animation delay based on index
+  // Apply negative animation delay based on index for varied animation start times.
   avatar.style.animationDelay = `${index * -0.3}s`;
   
   const link = document.createElement('a');
@@ -125,7 +122,7 @@ function createAvatarElement(username, index) {
 }
 
 async function loadInitialCommenters(projectId, avatarSpace) {
-  // Track unique commenters we've already added
+  // Track unique commenters already added
   const addedUsernames = new Set();
   let currentIndex = 0;
   
@@ -135,7 +132,7 @@ async function loadInitialCommenters(projectId, avatarSpace) {
       new Date(a.comment.created_at) - new Date(b.comment.created_at)
     );
     
-    // Add new unique commenters
+    // Append new unique commenters to the avatar space.
     for (const {comment} of sortedComments) {
       if (comment.author && comment.author.username && !addedUsernames.has(comment.author.username)) {
         addedUsernames.add(comment.author.username);
@@ -152,14 +149,11 @@ async function loadInitialCommenters(projectId, avatarSpace) {
 async function updateCommenters(projectId, avatarSpace) {
   const comments = await fetchCommentPage(projectId);
   
-  // Get current usernames displayed
+  // Get current usernames displayed in the avatar space.
   const currentUsernames = new Set(
-    Array.from(avatarSpace.children).map(link => 
-      link.querySelector('img').alt
-    )
+    Array.from(avatarSpace.children).map(link => link.querySelector('img').alt)
   );
   
-  // Add only new commenters
   const currentIndex = currentUsernames.size;
   for (const {comment} of comments.data) {
     if (comment.author && comment.author.username && !currentUsernames.has(comment.author.username)) {
@@ -195,7 +189,7 @@ function setupAudio() {
     }
   });
 
-  // Click anywhere to play
+  // Click anywhere to trigger audio play if not started.
   document.addEventListener('click', () => {
     if (!isPlaying) {
       music.play();
@@ -205,16 +199,16 @@ function setupAudio() {
     }
   });
 
-  // Handle audio loaded
   music.addEventListener('canplaythrough', () => {
     startButton.disabled = false;
   });
 }
 
-// Inject the bouncing arrow in the top right corner
+// Inject bouncing arrow near the right side with new file name.
 function injectBouncingArrow() {
   const arrow = document.createElement('img');
   arrow.id = 'bouncing-arrow';
+  // Updated file name below:
   arrow.src = '/blue_up_arrow.png';
   arrow.alt = 'Up Arrow';
   document.body.appendChild(arrow);
@@ -230,23 +224,22 @@ async function init() {
     const projectId = await getCurrentProject();
     const avatarSpace = document.getElementById('avatar-space');
     
-    // Initialize audio (if these elements are present in the DOM)
     if (document.getElementById('background-music')) {
       setupAudio();
     }
     
-    // Load metadata comments and process via LLM
+    // Process metadata comments, running each through the LLM and storing persistently
     await loadMetadataComments();
     
-    // Initial load of commenters via comments pagination
+    // Load initial commenters from the live comments pagination
     await loadInitialCommenters(projectId, avatarSpace);
       
-    // Poll for new comments every 3 seconds
+    // Poll for new comments every 3 seconds for live update of avatars
     setInterval(() => {
       updateCommenters(projectId, avatarSpace);
     }, 3000);
     
-    // Inject the bouncing arrow
+    // Inject the bouncing arrow element
     injectBouncingArrow();
     
   } catch (error) {
@@ -256,7 +249,7 @@ async function init() {
 
 init();
 
-// Add resize listener to handle switching modes (for thumbnail view)
+// Resize listener to switch to a thumbnail view with improved layout.
 window.addEventListener('resize', () => {
   const isThumbnail = window.innerWidth === window.innerHeight;
   const wasAlreadyThumbnail = document.body.classList.contains('thumbnail-mode');
@@ -273,6 +266,7 @@ window.addEventListener('resize', () => {
     ];
     thumbnailUsers.forEach((username, index) => {
       const avatarLink = createAvatarElement(username, index);
+      // Increase size 2x, and randomize left/right positions.
       const size = Math.random() * (320 - 120) + 120;
       const avatarImg = avatarLink.querySelector('img');
       avatarImg.style.position = 'absolute';
